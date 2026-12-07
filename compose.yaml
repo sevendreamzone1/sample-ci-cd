@@ -1,0 +1,10 @@
+services:
+  app:
+    image: ${APP_IMAGE:-sample-ci-cd:local}
+    build:
+      context: .
+      args:
+        APP_VERSION: ${APP_VERSION:-dev}
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
