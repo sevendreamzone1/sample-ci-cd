@@ -1,4 +1,4 @@
-name: CI and delivery
+name: CI and CD
 
 on:
   push:
@@ -10,6 +10,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   test:
@@ -87,3 +91,55 @@ jobs:
       - name: Log out of registry
         if: always()
         run: docker logout ghcr.io
+
+  build-site:
+    name: Build Pages website
+    needs: container
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Build static website and deployment metadata
+        run: python scripts/build_site.py
+      - name: Upload website
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: [publish, build-site]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Deploy website
+        id: deployment
+        uses: actions/deploy-pages@v4
+      - name: Verify live deployment matches this commit
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in {1..12}; do
+            if curl --fail --silent --show-error --max-time 10 "${PAGE_URL%/}/version.json?commit=$GITHUB_SHA" -o /tmp/version.json &&
+              python3 -c 'import json, os; data = json.load(open("/tmp/version.json")); assert data["commit"] == os.environ["GITHUB_SHA"]'; then
+              echo "Live website: $PAGE_URL" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Live website did not return the expected commit."
+          exit 1

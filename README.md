@@ -1,6 +1,8 @@
 # Sample CI/CD project
 
-A small Python HTTP service with real HTTP tests, Docker packaging, and a GitHub Actions continuous integration and delivery pipeline. Python's standard library is sufficient; there are no packages to install.
+A small Python HTTP service with real HTTP tests, Docker packaging, and GitHub Actions CI/CD. The pipeline publishes a container image and deploys a static demo to GitHub Pages. Python's standard library is sufficient; there are no packages to install.
+
+Live demo: <https://sevendreamzone1.github.io/sample-ci-cd/>
 
 ## Run locally
 
@@ -50,6 +52,8 @@ Open the repository's **Actions** tab to watch the pipeline:
 1. Pull requests targeting `main`, pushes to `main`, and `v*` tags run HTTP tests on Python 3.12 and 3.13.
 2. After tests pass, Docker builds the image and runs HTTP smoke checks against a live container.
 3. Successful pushes to `main` publish `ghcr.io/owner/repository:latest` and `:sha-<full-commit-sha>`. Version tags also publish their tag, such as `:v1.0.0`, without changing `latest`.
+4. The static website is built from `site/index.html`. After image publishing and the website build succeed, runs on `main` automatically deploy it to GitHub Pages.
+5. A post-deployment check fetches the live `version.json` and verifies that its commit matches the workflow commit.
 
 The workflow can also be started manually from the Actions tab. Publishing requires a run on `main` or a `v*` tag. Pull requests never publish. The workflow uses GitHub's built-in `GITHUB_TOKEN`; no custom registry secret is needed. Your repository or organization must allow GitHub Actions to write packages. Configure branch protection to require the test and container checks before merging if desired.
 
@@ -60,9 +64,26 @@ git tag v1.0.0
 git push origin v1.0.0
 ```
 
-## Deploy a published image
+## GitHub Pages continuous deployment
 
-This sample automates **continuous delivery** to a container registry. Running a persistent deployment is an explicit step on your chosen Docker host; the workflow does not configure a cloud account or server.
+For this repository, Pages uses **GitHub Actions** as its publishing source. Each successful push to `main` updates the live demo, with its deployed commit and build time displayed. Pull requests and release tags do not deploy to Pages. No server or custom deployment secret is needed. The workflow uses `pages: write` and `id-token: write` only in the deployment job and records deployments in the `github-pages` environment.
+
+For another repository, enable Pages in **Settings > Pages > Build and deployment > Source > GitHub Actions**, then push to `main`. Pages must be available on the repository's plan. The static webpage does not run the Python API.
+
+To preview the site locally:
+
+```powershell
+python scripts/build_site.py
+python -m http.server 8080 --directory dist
+```
+
+Open <http://localhost:8080>. To roll back, revert the unwanted commit on `main` and push; the pipeline deploys the reverted contents with a new commit ID.
+
+Deployment workflow reference: [GitHub Pages custom workflows](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
+
+## Optional: deploy the Python container to a Docker host
+
+The Python service is delivered to a container registry. Running that backend is an explicit step on your chosen Docker host; GitHub Pages hosts only the static demo.
 
 Copy `compose.yaml` to your Docker host. In PowerShell, replace the image placeholder with the lowercase owner/repository and a published commit tag:
 
