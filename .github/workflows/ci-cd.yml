@@ -41,7 +41,7 @@ jobs:
         run: |
           set -euo pipefail
           docker run -d --name sample-ci-cd -p 127.0.0.1:8000:8000 sample-ci-cd:test
-          curl --fail --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/health
+          curl --fail --retry 10 --retry-all-errors --retry-delay 1 --retry-max-time 30 --max-time 5 http://127.0.0.1:8000/health
           curl --fail http://127.0.0.1:8000/ > response.json
           python -c 'import json, os; data = json.load(open("response.json")); assert data["version"] == os.environ["GITHUB_SHA"]; assert data["message"] == "Hello from CI/CD!"'
       - name: Show logs and clean up
