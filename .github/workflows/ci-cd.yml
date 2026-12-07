@@ -70,7 +70,8 @@ jobs:
         run: |
           set -euo pipefail
           IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
-          docker build --build-arg APP_VERSION="$GITHUB_SHA" \
+          # Publish a single-platform image without an additional attestation manifest.
+          docker build --provenance=false --build-arg APP_VERSION="$GITHUB_SHA" \
             --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             -t "$IMAGE:sha-$GITHUB_SHA" .
