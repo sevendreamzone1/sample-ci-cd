@@ -29,7 +29,8 @@ def main():
     host = os.getenv("HOST", "0.0.0.0")
     port = int(os.getenv("PORT", "8000"))
     with ThreadingHTTPServer((host, port), Handler) as server:
-        print(f"Listening on http://{host}:{port}", flush=True)
+        browser_host = "localhost" if host == "0.0.0.0" else host
+        print(f"Listening on http://{browser_host}:{server.server_port}", flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:
